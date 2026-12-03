@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Итоги опроса · новый визуал НЭН</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f5f3ef; --surface-1: #ffffff; --surface-2: #efece6; --line: #e3dfd8; --grid: #ebe7e1;
+  --text-primary: #18171a; --text-secondary: #5d5a62; --text-tertiary: #8d8993;
+  --series-nen: #257de0; --series-like: #f47230; --dot-ring: #ffffff;
+  --q-good: #e9f3ea; --focus: #6a4ce2;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #121113; --surface-1: #1b1a1d; --surface-2: #242226; --line: #333036; --grid: #2a282c;
+    --text-primary: #efefef; --text-secondary: #b3afb8; --text-tertiary: #8a8690;
+    --series-nen: #338ced; --series-like: #e76624; --dot-ring: #1b1a1d; --q-good: #1d2a20;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { min-height: 100vh; background: var(--bg); color: var(--text-primary); font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 40px 24px 80px; }
+h1 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); margin: 0 0 28px; font-size: 15px; }
+.muted { color: var(--text-tertiary); font-size: 14px; }
+.demo-flag { display: inline-block; background: #fff1c2; color: #6b5200; border-radius: 99px; padding: 3px 10px; font-size: 13px; margin-left: 8px; vertical-align: middle; }
+section.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin-bottom: 20px; }
+.card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.card-head p { margin: 0; color: var(--text-secondary); font-size: 14px; }
+
+/* stat tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.tile { background: var(--surface-1); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
+.tile .k { font-size: 13px; color: var(--text-secondary); display: flex; align-items: center; gap: 7px; }
+.tile .v { font-size: 34px; font-weight: 650; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.tile .v small { font-size: 15px; color: var(--text-tertiary); font-weight: 500; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+
+/* scatter */
+.scatter-box { position: relative; }
+.scatter-box svg { width: 100%; height: auto; display: block; overflow: visible; }
+.scatter-box .axis text { fill: var(--text-tertiary); font-size: 12px; }
+.scatter-box .grid line { stroke: var(--grid); }
+.scatter-box .mid { stroke: var(--text-tertiary); stroke-dasharray: 4 4; }
+.scatter-box .qlabel { fill: var(--text-tertiary); font-size: 13px; }
+.scatter-box .axis-title { fill: var(--text-secondary); font-size: 13px; }
+.mk { cursor: pointer; }
+.mk image { transition: transform .12s ease; }
+.mk rect.ring { fill: none; stroke: var(--dot-ring); stroke-width: 2; }
+.mk:hover rect.ring, .mk:focus rect.ring { stroke: var(--text-primary); }
+.mk:focus { outline: none; }
+
+/* tooltip */
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.18); width: 230px; font-size: 13px; line-height: 1.4; }
+.tip[hidden] { display: none; }
+.tip img { width: 100%; max-height: 180px; object-fit: contain; background: var(--surface-2); border-radius: 6px; display: block; margin-bottom: 8px; }
+.tip .t { font-weight: 600; margin-bottom: 4px; }
+.tip .row { display: flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.tip .row b { color: var(--text-primary); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+/* legend + sort */
+.legend { display: flex; gap: 16px; font-size: 13px; color: var(--text-secondary); align-items: center; }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+.seg { display: inline-flex; background: var(--surface-2); border-radius: 99px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; color: var(--text-secondary); padding: 7px 13px; border-radius: 99px; font: inherit; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.seg button:focus-visible, .row-btn:focus-visible, .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ranked rows */
+.list { margin-top: 14px; }
+.row-btn { width: 100%; display: grid; grid-template-columns: 26px 64px minmax(140px, 1.3fr) minmax(160px, 1fr) minmax(160px, 1fr) 64px 20px; gap: 14px; align-items: center; padding: 10px 6px; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.row-btn:hover { background: var(--surface-2); }
+.rank { color: var(--text-tertiary); font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--surface-2); display: block; }
+.name { font-size: 14px; line-height: 1.35; }
+.name small { display: block; color: var(--text-tertiary); font-size: 12px; margin-top: 2px; }
+.bar { display: grid; grid-template-columns: 1fr 34px; gap: 8px; align-items: center; }
+.bar .track { height: 10px; background: var(--surface-2); border-radius: 4px; position: relative; }
+.bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; }
+.bar .val { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.spread { font-size: 12px; color: var(--text-tertiary); text-align: right; line-height: 1.3; }
+.chev { color: var(--text-tertiary); transition: transform .15s ease; }
+.row-btn[aria-expanded="true"] .chev { transform: rotate(90deg); }
+.detail { display: grid; grid-template-columns: 260px 1fr; gap: 22px; padding: 6px 6px 22px 46px; }
+.detail img.big { width: 100%; border-radius: 10px; display: block; background: var(--surface-2); }
+.dists { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 16px; }
+.dist h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.dist svg { width: 100%; height: auto; display: block; }
+.dist text { fill: var(--text-tertiary); font-size: 11px; }
+.dist text.cnt { fill: var(--text-secondary); }
+.comments { display: grid; gap: 8px; }
+.comments p { margin: 0; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45; }
+.comments p span { display: block; color: var(--text-tertiary); font-size: 12px; margin-top: 4px; }
+
+/* overall */
+.overall { display: grid; grid-template-columns: 340px 1fr; gap: 26px; }
+.texts h3 { font-size: 15px; margin: 0 0 8px; }
+.texts { display: grid; gap: 18px; }
+.texts ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.texts li { background: var(--surface-2); border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.45; }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); border-radius: 99px; padding: 9px 16px; font: inherit; font-size: 14px; cursor: pointer; }
+.btn.primary { background: var(--text-primary); color: var(--bg); border-color: transparent; }
+.keyform { max-width: 440px; margin: 80px auto; }
+.keyform input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); font: inherit; margin: 12px 0; }
+.err { color: #c0392b; }
+table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (max-width: 860px) {
+  .row-btn { grid-template-columns: 52px 1fr; grid-template-rows: auto auto auto; row-gap: 8px; }
+  .row-btn .rank, .row-btn .chev, .row-btn .spread { display: none; }
+  .row-btn .thumb { grid-row: 1 / 4; width: 52px; height: 52px; }
+  .detail { grid-template-columns: 1fr; padding-left: 6px; }
+  .overall { grid-template-columns: 1fr; }
+  .dists { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <div class="wrap" id="root"><p class="muted">Загружаем…</p></div>
+  <div class="tip" id="tip" hidden></div>
+</div>
+
+<script src="config.js?v=1"></script>
+<script src="visuals.js"></script>
+<script>
+(function () {
+  "use strict";
+  const root = document.getElementById("root");
+  const tip = document.getElementById("tip");
+  const VIS = window.VISUALS;
+  const ENDPOINT = ((window.SURVEY_CONFIG || {}).endpoint || "").trim();
+  const params = new URLSearchParams(location.search);
+  const DEMO = params.has("demo");
+  const num = (id) => Number(id.slice(1));
+
+  // ── ключ доступа ────────────────────────────────
+  const hashKey = new URLSearchParams(location.hash.slice(1)).get("key");
+  if (hashKey) { localStorage.setItem("nen-results-key", hashKey); history.replaceState(null, "", location.pathname + location.search); }
+  const KEY = localStorage.getItem("nen-results-key") || "";
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  const f1 = (x) => (x == null || isNaN(x) ? "—" : x.toFixed(1).replace(".", ","));
+  function plural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 10 || b >= 20) ? few : many; }
+
+  function askKey(msg) {
+    root.innerHTML = `<div class="keyform"><h1>Итоги опроса</h1>
+      <p class="sub">${msg ? `<span class="err">${esc(msg)}</span>` : "Введи ключ доступа к результатам — он в инструкции к опросу."}</p>
+      <form id="kf"><input id="ki" type="password" autocomplete="off" placeholder="Ключ" aria-label="Ключ доступа"><button class="btn primary" type="submit">Показать итоги</button></form>
+      <p class="muted" style="margin-top:22px"><a href="?demo=1" style="color:inherit">Посмотреть на демо-данных</a></p></div>`;
+    document.getElementById("kf").onsubmit = (e) => { e.preventDefault(); localStorage.setItem("nen-results-key", document.getElementById("ki").value.trim()); location.reload(); };
+  }
+
+  // ── данные ──────────────────────────────────────
+  async function getData() {
+    if (DEMO) return demoData();
+    if (!ENDPOINT) throw new Error("noendpoint");
+    if (!KEY) throw new Error("nokey");
+    const r = await fetch(ENDPOINT + "?key=" + encodeURIComponent(KEY));
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error === "forbidden" ? "badkey" : j.error);
+    return j;
+  }
+  function demoData() {
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const clamp = (x) => Math.max(1, Math.min(5, Math.round(x)));
+    const base = VIS.map(() => ({ n: 1.8 + rnd() * 2.9, l: 1.8 + rnd() * 2.9 }));
+    const responses = [], ratings = [];
+    const samples = ["Очень наше, узнаю интонацию", "Цвета какие-то чужие", "Опоссум решает", "Слишком похоже на любой другой медиа-аккаунт", "Шрифт классный, но заголовок длинный", "Не понятно, что это НЭН, пока не увидишь лого"];
+    for (let r = 0; r < 14; r++) {
+      const rid = "demo-" + r;
+      VIS.forEach((v, i) => ratings.push(["2026-12-04T10:00:00Z", rid, v.id, i + 1, clamp(base[i].n + (rnd() - .5) * 2.4), clamp(base[i].l + (rnd() - .5) * 2.4), rnd() < .12 ? samples[Math.floor(rnd() * samples.length)] : ""]));
+      responses.push(["2026-12-04T10:00:00Z", rid, Math.round(40 + rnd() * 60) / 10, clamp(2.5 + rnd() * 2.5), rnd() < .5 ? "Родительский вопрос и опоссумы" : "", rnd() < .4 ? "Градиенты, как у всех" : "", rnd() < .6 ? ["тепло и смешно", "честно про родительство", "свои люди", "без сюсюканья"][Math.floor(rnd() * 4)] : ""]);
+    }
+    return { ok: true, responses, ratings };
+  }
+
+  // ── статистика ──────────────────────────────────
+  function stats(arr) {
+    const n = arr.length; if (!n) return { n: 0, mean: null, sd: null, dist: [0, 0, 0, 0, 0] };
+    const mean = arr.reduce((a, b) => a + b, 0) / n;
+    const sd = n > 1 ? Math.sqrt(arr.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+    const dist = [1, 2, 3, 4, 5].map((k) => arr.filter((x) => x === k).length);
+    return { n, mean, sd, dist };
+  }
+  function build(d) {
+    const by = {};
+    VIS.forEach((v) => (by[v.id] = { ...v, nenArr: [], likeArr: [], comments: [] }));
+    d.ratings.forEach((r) => {
+      const v = by[r[2]]; if (!v) return;
+      v.nenArr.push(Number(r[4])); v.likeArr.push(Number(r[5]));
+      if (String(r[6]).trim()) v.comments.push({ text: String(r[6]), nen: Number(r[4]), like: Number(r[5]) });
+    });
+    const items = VIS.map((v) => { const x = by[v.id]; x.nen = stats(x.nenArr); x.like = stats(x.likeArr); return x; });
+    return { items, responses: d.responses, ratings: d.ratings };
+  }
+
+  // ── отрисовка ───────────────────────────────────
+  let sortKey = "nen";
+  const SORTS = {
+    nen: { label: "самые НЭН", fn: (a, b) => b.nen.mean - a.nen.mean },
+    like: { label: "больше нравятся", fn: (a, b) => b.like.mean - a.like.mean },
+    gap: { label: "нравится, но не НЭН", fn: (a, b) => (b.like.mean - b.nen.mean) - (a.like.mean - a.nen.mean) },
+    sd: { label: "больше всего спорят", fn: (a, b) => (b.nen.sd + b.like.sd) - (a.nen.sd + a.like.sd) },
+    num: { label: "по номеру", fn: (a, b) => num(a.id) - num(b.id) },
+  };
+
+  function render(data) {
+    const { items, responses } = data;
+    const nResp = responses.length;
+    if (!nResp) {
+      root.innerHTML = `<h1>Итоги опроса</h1><p class="sub">Пока ни одной анкеты. Как только кто-то пройдёт опрос, здесь появится статистика.</p>`;
+      return;
+    }
+    const all = (k) => stats(items.flatMap((x) => x[k + "Arr"]));
+    const fit = stats(responses.map((r) => Number(r[3])).filter(Boolean));
+    const mins = responses.map((r) => Number(r[2])).filter((x) => x > 0).sort((a, b) => a - b);
+    const med = mins.length ? mins[Math.floor(mins.length / 2)] : null;
+    const nenAll = all("nen"), likeAll = all("like");
+
+    root.innerHTML = `
+      <h1>Итоги опроса: новый визуал НЭН ${DEMO ? '<span class="demo-flag">демо-данные</span>' : ""}</h1>
+      <p class="sub">${nResp} ${plural(nResp, "анкета", "анкеты", "анкет")} · ${VIS.length} визуалов · оценки от 1 до 5${med ? ` · в среднем ${f1(med)} мин на прохождение` : ""}</p>
+
+      <div class="tiles">
+        <div class="tile"><div class="k">Анкет</div><div class="v">${nResp}</div></div>
+        <div class="tile"><div class="k"><i class="sw" style="background:var(--series-nen)"></i>Насколько это НЭН · среднее</div><div class="v">${f1(nenAll.mean)} <small>из 5</small></div></div>
+        <div class="tile"><div class="k"><i class="sw" style="background:var(--series-like)"></i>Насколько нравится · среднее</div><div class="v">${f1(likeAll.mean)} <small>из 5</small></div></div>
+        <div class="tile"><div class="k">«В целом это НЭН?» · общий вопрос</div><div class="v">${f1(fit.mean)} <small>из 5</small></div></div>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><div><h2>Карта: НЭН × симпатия</h2><p>Каждая картинка — средняя оценка. Наведи, чтобы увидеть цифры; нажми, чтобы открыть в списке.</p></div></div>
+        <div class="scatter-box" id="scatter"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h2>Все визуалы</h2><p>Нажми на строку, чтобы увидеть распределение оценок и комментарии.</p></div>
+          <div class="legend"><span><i class="sw" style="background:var(--series-nen)"></i>НЭН</span><span><i class="sw" style="background:var(--series-like)"></i>симпатия</span></div>
+        </div>
+        <div class="seg" role="group" aria-label="Сортировка">${Object.entries(SORTS).map(([k, s]) => `<button type="button" data-sort="${k}" aria-pressed="${k === sortKey}">${s.label}</button>`).join("")}</div>
+        <div class="list" id="list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h2>Общие ответы</h2><p>Финальные вопросы анкеты.</p></div></div>
+        <div class="overall">
+          <div><h3 style="font-size:15px;margin:0 0 4px">«Если смотреть на всё вместе — это НЭН?»</h3><p class="muted" style="margin:0 0 12px">среднее ${f1(fit.mean)} · ${fit.n} ${plural(fit.n, "ответ", "ответа", "ответов")}</p>${distSvg(fit.dist, "var(--series-nen)", 300)}</div>
+          <div class="texts">
+            ${textList("Самое НЭН", responses.map((r) => r[4]))}
+            ${textList("Выбивается, не про нас", responses.map((r) => r[5]))}
+            ${textList("НЭН — это…", responses.map((r) => r[6]))}
+          </div>
+        </div>
+      </section>
+
+      <p><button class="btn" id="csv" type="button">Скачать все оценки (CSV)</button> <button class="btn" id="csv2" type="button">Скачать анкеты (CSV)</button></p>
+    `;
+
+    drawScatter(items);
+    drawList(items);
+    root.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => {
+      sortKey = b.dataset.sort;
+      root.querySelectorAll("[data-sort]").forEach((x) => x.setAttribute("aria-pressed", x === b));
+      drawList(items);
+    }));
+    document.getElementById("csv").onclick = () => downloadCsv("nen-oprosnik-ocenki.csv", ["время", "анкета", "визуал", "название", "позиция", "НЭН", "симпатия", "комментарий"], data.ratings.map((r) => [r[0], r[1], r[2], (VIS.find((v) => v.id === r[2]) || {}).label, r[3], r[4], r[5], r[6]]));
+    document.getElementById("csv2").onclick = () => downloadCsv("nen-oprosnik-ankety.csv", ["время", "анкета", "минут", "в целом НЭН", "самое НЭН", "выбивается", "НЭН это"], responses);
+  }
+
+  function textList(title, arr) {
+    const t = arr.map((x) => String(x || "").trim()).filter(Boolean);
+    return `<div><h3>${esc(title)} <span class="muted">· ${t.length}</span></h3>${t.length ? `<ul>${t.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Пока пусто</p>`}</div>`;
+  }
+
+  function distSvg(dist, color, w) {
+    const h = 110, pad = 18, bw = (w - 8 * 4) / 5, max = Math.max(1, ...dist);
+    let s = `<svg viewBox="0 0 ${w} ${h + pad + 4}" role="img" aria-label="Распределение: ${dist.map((c, i) => `${i + 1} — ${c}`).join(", ")}">`;
+    s += `<line x1="0" x2="${w}" y1="${h}" y2="${h}" stroke="var(--line)"/>`;
+    dist.forEach((c, i) => {
+      const x = i * (bw + 8), bh = c ? Math.max(4, (h - 16) * c / max) : 0, y = h - bh;
+      if (bh) s += `<path d="M${x},${h} V${y + 4} q0,-4 4,-4 H${x + bw - 4} q4,0 4,4 V${h} Z" fill="${color}"/>`;
+      s += `<text class="cnt" x="${x + bw / 2}" y="${y - 4}" text-anchor="middle">${c}</text>`;
+      s += `<text x="${x + bw / 2}" y="${h + 14}" text-anchor="middle">${i + 1}</text>`;
+    });
+    return s + "</svg>";
+  }
+
+  function drawScatter(items) {
+    const box = document.getElementById("scatter");
+    const W = 900, H = 560, m = { l: 48, r: 20, t: 16, b: 46 };
+    const X = (v) => m.l + (v - 1) / 4 * (W - m.l - m.r);
+    const Y = (v) => H - m.b - (v - 1) / 4 * (H - m.t - m.b);
+    const S = 40;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Точечная диаграмма: по горизонтали средняя симпатия, по вертикали — насколько это НЭН">`;
+    s += `<rect x="${X(3)}" y="${Y(5)}" width="${X(5) - X(3)}" height="${Y(3) - Y(5)}" fill="var(--q-good)" rx="6"/>`;
+    s += `<g class="grid">`;
+    for (let v = 1; v <= 5; v++) s += `<line x1="${X(1)}" x2="${X(5)}" y1="${Y(v)}" y2="${Y(v)}"/><line y1="${Y(1)}" y2="${Y(5)}" x1="${X(v)}" x2="${X(v)}"/>`;
+    s += `</g><line class="mid" x1="${X(3)}" x2="${X(3)}" y1="${Y(1)}" y2="${Y(5)}"/><line class="mid" x1="${X(1)}" x2="${X(5)}" y1="${Y(3)}" y2="${Y(3)}"/>`;
+    s += `<g class="axis">`;
+    for (let v = 1; v <= 5; v++) s += `<text x="${X(v)}" y="${H - m.b + 18}" text-anchor="middle">${v}</text><text x="${m.l - 12}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+    s += `</g><text class="axis-title" x="${X(3)}" y="${H - 6}" text-anchor="middle">насколько нравится →</text>`;
+    s += `<text class="axis-title" transform="translate(14 ${Y(3)}) rotate(-90)" text-anchor="middle">насколько это НЭН →</text>`;
+    s += `<text class="qlabel" x="${X(5) - 10}" y="${Y(5) + 20}" text-anchor="end">НЭН и нравится</text>`;
+    s += `<text class="qlabel" x="${X(1) + 10}" y="${Y(5) + 20}">НЭН, но не цепляет</text>`;
+    s += `<text class="qlabel" x="${X(5) - 10}" y="${Y(1) - 12}" text-anchor="end">нравится, но не НЭН</text>`;
+    s += `<text class="qlabel" x="${X(1) + 10}" y="${Y(1) - 12}">мимо</text>`;
+    items.filter((x) => x.nen.n).forEach((x) => {
+      const cx = X(x.like.mean), cy = Y(x.nen.mean);
+      s += `<g class="mk" tabindex="0" data-id="${x.id}" transform="translate(${cx - S / 2} ${cy - S / 2})" aria-label="${esc(x.label)}: НЭН ${f1(x.nen.mean)}, симпатия ${f1(x.like.mean)}">
+        <clipPath id="c-${x.id}"><rect width="${S}" height="${S}" rx="8"/></clipPath>
+        <rect width="${S + 4}" height="${S + 4}" x="-2" y="-2" rx="10" fill="var(--dot-ring)"/>
+        <image href="img/thumb/${x.id}.jpg" width="${S}" height="${S}" preserveAspectRatio="xMidYMid slice" clip-path="url(#c-${x.id})"/>
+        <rect class="ring" width="${S}" height="${S}" rx="8"/></g>`;
+    });
+    box.innerHTML = s + "</svg>";
+    box.querySelectorAll(".mk").forEach((g) => {
+      const it = items.find((x) => x.id === g.dataset.id);
+      const show = (e) => { g.parentNode.appendChild(g); showTip(it, e); };
+      g.addEventListener("mouseenter", show);
+      g.addEventListener("mousemove", (e) => placeTip(e.clientX, e.clientY));
+      g.addEventListener("mouseleave", hideTip);
+      g.addEventListener("focus", () => { const r = g.getBoundingClientRect(); showTip(it, { clientX: r.right, clientY: r.top }); });
+      g.addEventListener("blur", hideTip);
+      const go = () => { hideTip(); sortKey = "num"; root.querySelectorAll("[data-sort]").forEach((x) => x.setAttribute("aria-pressed", x.dataset.sort === "num")); drawList(items, it.id); };
+      g.addEventListener("click", go);
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    });
+  }
+
+  function showTip(it, e) {
+    tip.innerHTML = `<img src="img/thumb/${it.id}.jpg" alt=""><div class="t">${num(it.id)}. ${esc(it.label)}</div>
+      <div class="row"><i class="sw" style="background:var(--series-nen)"></i>НЭН<b>${f1(it.nen.mean)}</b></div>
+      <div class="row"><i class="sw" style="background:var(--series-like)"></i>симпатия<b>${f1(it.like.mean)}</b></div>
+      <div class="row" style="margin-top:4px">${it.nen.n} ${plural(it.nen.n, "оценка", "оценки", "оценок")} · ${it.comments.length} ${plural(it.comments.length, "комментарий", "комментария", "комментариев")}</div>`;
+    tip.hidden = false; placeTip(e.clientX, e.clientY);
+  }
+  function placeTip(x, y) {
+    const w = 250, hgt = tip.offsetHeight || 280;
+    tip.style.left = Math.min(window.innerWidth - w - 8, x + 16) + "px";
+    tip.style.top = Math.max(8, Math.min(window.innerHeight - hgt - 8, y - 20)) + "px";
+  }
+  function hideTip() { tip.hidden = true; }
+
+  function bar(st, color) {
+    const p = st.mean == null ? 0 : (st.mean / 5) * 100;
+    return `<div class="bar"><div class="track"><div class="fill" style="width:${p}%;background:${color}"></div></div><div class="val">${f1(st.mean)}</div></div>`;
+  }
+
+  function drawList(items, openId) {
+    const list = document.getElementById("list");
+    const rows = items.filter((x) => x.nen.n).slice().sort(SORTS[sortKey].fn);
+    list.innerHTML = rows.map((x, i) => `
+      <div class="item" data-id="${x.id}">
+        <button class="row-btn" type="button" aria-expanded="false">
+          <span class="rank">${i + 1}</span>
+          <img class="thumb" src="img/thumb/${x.id}.jpg" alt="" loading="lazy">
+          <span class="name">${num(x.id)}. ${esc(x.label)}<small>${x.comments.length ? `${x.comments.length} ${plural(x.comments.length, "комментарий", "комментария", "комментариев")}` : "без комментариев"}</small></span>
+          ${bar(x.nen, "var(--series-nen)")}
+          ${bar(x.like, "var(--series-like)")}
+          <span class="spread" title="Стандартное отклонение: чем больше, тем сильнее расходятся мнения">разброс<br>${f1(x.nen.sd)} / ${f1(x.like.sd)}</span>
+          <span class="chev" aria-hidden="true">›</span>
+        </button>
+        <div class="detail" hidden></div>
+      </div>`).join("");
+    list.querySelectorAll(".item").forEach((el) => {
+      const btn = el.querySelector(".row-btn"), det = el.querySelector(".detail");
+      const x = items.find((v) => v.id === el.dataset.id);
+      btn.onclick = () => {
+        const open = btn.getAttribute("aria-expanded") === "true";
+        btn.setAttribute("aria-expanded", !open); det.hidden = open;
+        if (!open && !det.innerHTML) det.innerHTML = `
+          <a href="img/${x.id}.jpg" target="_blank" rel="noopener"><img class="big" src="img/${x.id}.jpg" alt="${esc(x.label)}" loading="lazy"></a>
+          <div>
+            <div class="dists">
+              <div class="dist"><h4><i class="sw" style="background:var(--series-nen)"></i>Насколько НЭН · ${f1(x.nen.mean)}</h4>${distSvg(x.nen.dist, "var(--series-nen)", 300)}</div>
+              <div class="dist"><h4><i class="sw" style="background:var(--series-like)"></i>Симпатия · ${f1(x.like.mean)}</h4>${distSvg(x.like.dist, "var(--series-like)", 300)}</div>
+            </div>
+            <div class="comments">${x.comments.length ? x.comments.map((c) => `<p>${esc(c.text)}<span>НЭН ${c.nen} · симпатия ${c.like}</span></p>`).join("") : `<span class="muted">Комментариев нет</span>`}</div>
+          </div>`;
+      };
+      if (openId === x.id) { btn.click(); setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 30); }
+    });
+  }
+
+  function downloadCsv(name, head, rows) {
+    const cell = (v) => { const s = String(v == null ? "" : v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const csv = "﻿" + [head, ...rows].map((r) => r.map(cell).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  getData().then((d) => render(build(d))).catch((e) => {
+    const m = e.message;
+    if (m === "nokey") askKey();
+    else if (m === "badkey") { localStorage.removeItem("nen-results-key"); askKey("Ключ не подошёл, попробуй ещё раз."); }
+    else if (m === "noendpoint") root.innerHTML = `<h1>Итоги опроса</h1><p class="sub">Опрос ещё не подключён к Google Таблице (пустой адрес в config.js). <a href="?demo=1" style="color:inherit">Посмотреть на демо-данных</a></p>`;
+    else root.innerHTML = `<h1>Итоги опроса</h1><p class="sub err">Не удалось загрузить данные: ${esc(m)}</p>`;
+  });
+})();
+</script>
+</body>
+</html>
