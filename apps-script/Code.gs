@@ -11,7 +11,7 @@ const RESULTS_KEY = 'ЗАМЕНИ_НА_СВОЙ_КЛЮЧ';
 const VISUAL_IDS = Array.from({ length: 25 }, (_, i) => 'v' + String(i + 1).padStart(2, '0'));
 const SHEET_RESPONSES = 'Анкеты';
 const SHEET_RATINGS = 'Оценки';
-const HEAD_RESPONSES = ['Время', 'Анкета', 'Минут', 'В целом НЭН (1–5)', 'Самое НЭН', 'Выбивается', 'НЭН — это…'];
+const HEAD_RESPONSES = ['Время', 'Анкета', 'Минут'];
 const HEAD_RATINGS = ['Время', 'Анкета', 'Визуал', 'Позиция', 'НЭН (1–5)', 'Симпатия (1–5)', 'Комментарий'];
 
 function sheet_(name, head) {
@@ -69,11 +69,10 @@ function doPost(e) {
       seen[a.id] = true;
       return [now, rid, a.id, Number(a.pos) || '', score_(a.nen), score_(a.like), text_(a.comment, 1000)];
     });
-    const o = d.overall || {};
     const started = Date.parse(d.startedAt), finished = Date.parse(d.finishedAt);
     const minutes = started && finished && finished > started ? Math.round((finished - started) / 6000) / 10 : '';
 
-    resp.appendRow([now, rid, minutes, score_(o.fit), text_(o.most), text_(o.least), text_(o.words, 300)]);
+    resp.appendRow([now, rid, minutes]);
     rat.getRange(rat.getLastRow() + 1, 1, rows.length, rows[0].length).setValues(rows);
     return json_({ ok: true });
   } catch (err) {
@@ -95,7 +94,7 @@ function doGet(e) {
   };
   return json_({
     ok: true,
-    responses: read(SHEET_RESPONSES, HEAD_RESPONSES), // [время, анкета, минут, fit, most, least, words]
+    responses: read(SHEET_RESPONSES, HEAD_RESPONSES), // [время, анкета, минут]
     ratings: read(SHEET_RATINGS, HEAD_RATINGS),       // [время, анкета, визуал, позиция, nen, like, comment]
   });
 }

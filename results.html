@@ -98,12 +98,6 @@ section.card { background: var(--surface-1); border: 1px solid var(--line); bord
 .comments p { margin: 0; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.45; }
 .comments p span { display: block; color: var(--text-tertiary); font-size: 12px; margin-top: 4px; }
 
-/* overall */
-.overall { display: grid; grid-template-columns: 340px 1fr; gap: 26px; }
-.texts h3 { font-size: 15px; margin: 0 0 8px; }
-.texts { display: grid; gap: 18px; }
-.texts ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.texts li { background: var(--surface-2); border-radius: 10px; padding: 9px 12px; font-size: 14px; line-height: 1.45; }
 
 .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface-1); color: var(--text-primary); border-radius: 99px; padding: 9px 16px; font: inherit; font-size: 14px; cursor: pointer; }
 .btn.primary { background: var(--text-primary); color: var(--bg); border-color: transparent; }
@@ -117,7 +111,6 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
   .row-btn .rank, .row-btn .chev, .row-btn .spread { display: none; }
   .row-btn .thumb { grid-row: 1 / 4; width: 52px; height: 52px; }
   .detail { grid-template-columns: 1fr; padding-left: 6px; }
-  .overall { grid-template-columns: 1fr; }
   .dists { grid-template-columns: 1fr; }
 }
 </style>
@@ -128,7 +121,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
   <div class="tip" id="tip" hidden></div>
 </div>
 
-<script src="config.js?v=1"></script>
+<script src="config.js?v=3"></script>
 <script src="visuals.js"></script>
 <script>
 (function () {
@@ -177,7 +170,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
     for (let r = 0; r < 14; r++) {
       const rid = "demo-" + r;
       VIS.forEach((v, i) => ratings.push(["2026-12-04T10:00:00Z", rid, v.id, i + 1, clamp(base[i].n + (rnd() - .5) * 2.4), clamp(base[i].l + (rnd() - .5) * 2.4), rnd() < .12 ? samples[Math.floor(rnd() * samples.length)] : ""]));
-      responses.push(["2026-12-04T10:00:00Z", rid, Math.round(40 + rnd() * 60) / 10, clamp(2.5 + rnd() * 2.5), rnd() < .5 ? "Родительский вопрос и опоссумы" : "", rnd() < .4 ? "Градиенты, как у всех" : "", rnd() < .6 ? ["тепло и смешно", "честно про родительство", "свои люди", "без сюсюканья"][Math.floor(rnd() * 4)] : ""]);
+      responses.push(["2026-12-04T10:00:00Z", rid, Math.round(40 + rnd() * 60) / 10]);
     }
     return { ok: true, responses, ratings };
   }
@@ -220,7 +213,6 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       return;
     }
     const all = (k) => stats(items.flatMap((x) => x[k + "Arr"]));
-    const fit = stats(responses.map((r) => Number(r[3])).filter(Boolean));
     const mins = responses.map((r) => Number(r[2])).filter((x) => x > 0).sort((a, b) => a - b);
     const med = mins.length ? mins[Math.floor(mins.length / 2)] : null;
     const nenAll = all("nen"), likeAll = all("like");
@@ -233,7 +225,6 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
         <div class="tile"><div class="k">Анкет</div><div class="v">${nResp}</div></div>
         <div class="tile"><div class="k"><i class="sw" style="background:var(--series-nen)"></i>Насколько это НЭН · среднее</div><div class="v">${f1(nenAll.mean)} <small>из 5</small></div></div>
         <div class="tile"><div class="k"><i class="sw" style="background:var(--series-like)"></i>Насколько нравится · среднее</div><div class="v">${f1(likeAll.mean)} <small>из 5</small></div></div>
-        <div class="tile"><div class="k">«В целом это НЭН?» · общий вопрос</div><div class="v">${f1(fit.mean)} <small>из 5</small></div></div>
       </div>
 
       <section class="card">
@@ -250,18 +241,6 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
         <div class="list" id="list"></div>
       </section>
 
-      <section class="card">
-        <div class="card-head"><div><h2>Общие ответы</h2><p>Финальные вопросы анкеты.</p></div></div>
-        <div class="overall">
-          <div><h3 style="font-size:15px;margin:0 0 4px">«Если смотреть на всё вместе — это НЭН?»</h3><p class="muted" style="margin:0 0 12px">среднее ${f1(fit.mean)} · ${fit.n} ${plural(fit.n, "ответ", "ответа", "ответов")}</p>${distSvg(fit.dist, "var(--series-nen)", 300)}</div>
-          <div class="texts">
-            ${textList("Самое НЭН", responses.map((r) => r[4]))}
-            ${textList("Выбивается, не про нас", responses.map((r) => r[5]))}
-            ${textList("НЭН — это…", responses.map((r) => r[6]))}
-          </div>
-        </div>
-      </section>
-
       <p><button class="btn" id="csv" type="button">Скачать все оценки (CSV)</button> <button class="btn" id="csv2" type="button">Скачать анкеты (CSV)</button></p>
     `;
 
@@ -273,12 +252,7 @@ table.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: 
       drawList(items);
     }));
     document.getElementById("csv").onclick = () => downloadCsv("nen-oprosnik-ocenki.csv", ["время", "анкета", "визуал", "название", "позиция", "НЭН", "симпатия", "комментарий"], data.ratings.map((r) => [r[0], r[1], r[2], (VIS.find((v) => v.id === r[2]) || {}).label, r[3], r[4], r[5], r[6]]));
-    document.getElementById("csv2").onclick = () => downloadCsv("nen-oprosnik-ankety.csv", ["время", "анкета", "минут", "в целом НЭН", "самое НЭН", "выбивается", "НЭН это"], responses);
-  }
-
-  function textList(title, arr) {
-    const t = arr.map((x) => String(x || "").trim()).filter(Boolean);
-    return `<div><h3>${esc(title)} <span class="muted">· ${t.length}</span></h3>${t.length ? `<ul>${t.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted" style="margin:0">Пока пусто</p>`}</div>`;
+    document.getElementById("csv2").onclick = () => downloadCsv("nen-oprosnik-ankety.csv", ["время", "анкета", "минут"], responses);
   }
 
   function distSvg(dist, color, w) {

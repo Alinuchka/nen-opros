@@ -33,10 +33,9 @@
     return {
       rid: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)),
       order,
-      step: "intro", // intro | rate | final | sent
+      step: "intro", // intro | rate | sent
       idx: 0,
       answers: {},
-      overall: { fit: null, most: "", least: "", words: "" },
       startedAt: null,
     };
   }
@@ -98,7 +97,7 @@
   function render() {
     app.innerHTML = "";
     window.scrollTo(0, 0);
-    ({ intro: renderIntro, rate: renderRate, final: renderFinal, sent: renderSent }[state.step] || renderIntro)();
+    ({ intro: renderIntro, rate: renderRate, sent: renderSent }[state.step] || renderIntro)();
   }
 
   function renderIntro() {
@@ -137,7 +136,8 @@
     const done = state.order.filter((x) => state.answers[x] && state.answers[x].nen && state.answers[x].like).length;
     const isLast = state.idx === total - 1;
 
-    const next = h("button", { class: "btn", type: "button", disabled: !(a.nen && a.like), onclick: goNext }, isLast ? "К последним вопросам" : "Дальше");
+    const err = h("p", { class: "error", hidden: true });
+    const next = h("button", { class: "btn", type: "button", disabled: !(a.nen && a.like), onclick: () => goNext(next, err) }, isLast ? "Отправить" : "Дальше");
     const back = h("button", { class: "btn ghost", type: "button", onclick: goBack, "aria-label": "Назад" }, "←");
 
     function pick(key, n) {
@@ -172,6 +172,7 @@
             ta,
           ),
           h("div", { class: "nav" }, back, next),
+          err,
           h("p", { class: "keys" }, "Можно клавишами: ", h("kbd", {}, "1"), "–", h("kbd", {}, "5"), " — сначала НЭН, потом симпатия, ", h("kbd", {}, "Enter"), " — дальше, ", h("kbd", {}, "←"), " — назад."),
         ),
       ),
@@ -188,17 +189,16 @@
         const n = Number(e.key);
         pick(a.nen ? "like" : "nen", n);
         e.preventDefault();
-      } else if (e.key === "Enter" && a.nen && a.like) { goNext(); e.preventDefault(); }
+      } else if (e.key === "Enter" && a.nen && a.like && !next.disabled) { goNext(next, err); e.preventDefault(); }
       else if (e.key === "ArrowLeft") { goBack(); e.preventDefault(); }
     };
   }
 
-  function goNext() {
+  function goNext(btn, err) {
     const a = ans(state.order[state.idx]);
     if (!(a.nen && a.like)) return;
-    if (state.idx < state.order.length - 1) state.idx++;
-    else state.step = "final";
-    save(); render();
+    if (state.idx < state.order.length - 1) { state.idx++; save(); render(); }
+    else submit(btn, err);
   }
   function goBack() {
     if (state.idx > 0) { state.idx--; }
@@ -206,70 +206,31 @@
     save(); render();
   }
 
-  function renderFinal() {
-    const o = state.overall;
-    const send = h("button", { class: "btn", type: "button", disabled: !o.fit, onclick: submit }, "Отправить");
-    const err = h("p", { class: "error", hidden: true });
-
-    function field(key, title, hint, ph) {
-      const id = "f-" + key;
-      const ta = h("textarea", { id, maxlength: "1500", placeholder: ph || "", oninput: (e) => { o[key] = e.target.value; save(); } });
-      ta.value = o[key] || "";
-      return h("section", { class: "q" }, h("h3", {}, h("label", { for: id }, title)), hint ? h("p", { class: "hint" }, hint) : null, ta);
+  async function submit(btn, err) {
+    if (btn.disabled && btn.dataset.busy) return;
+    err.hidden = true;
+    if (!ENDPOINT) {
+      err.textContent = "Опрос пока не подключён к таблице ответов. Напиши, пожалуйста, тому, кто прислал ссылку.";
+      err.hidden = false;
+      return;
     }
-
-    const fitBlock = h("section", { class: "q" },
-      h("h3", { id: "q-fit" }, "Если смотреть на всё вместе — это ощущается как НЭН?"),
-      h("p", { class: "hint" }, "Общее впечатление от нового визуала целиком."),
-      rateRow(o.fit, (n) => {
-        o.fit = n; save();
-        fitBlock.querySelectorAll(".rate button").forEach((b, i) => b.setAttribute("aria-checked", i + 1 === n ? "true" : "false"));
-        send.disabled = false;
-      }, "q-fit"),
-      h("div", { class: "ends" }, h("span", {}, "1 — совсем не НЭН"), h("span", {}, "5 — это точно мы")),
-    );
-
-    app.append(h("div", { class: "screen final" },
-      h("p", { class: "note", style: "margin:0 0 8px" }, "Почти всё"),
-      h("h1", {}, "Пара общих вопросов"),
-      fitBlock,
-      field("most", "Что из увиденного самое НЭН и почему?", "По желанию.", "Например: опоссумы, «родительский вопрос», цвета…"),
-      field("least", "Что выбивается или точно не про нас?", "По желанию."),
-      field("words", "НЭН для тебя — это…", "Два-три слова. По желанию."),
-      h("div", { class: "nav", style: "margin-top:8px" },
-        h("button", { class: "btn ghost", type: "button", "aria-label": "Назад", onclick: () => { state.step = "rate"; state.idx = state.order.length - 1; save(); render(); } }, "←"),
-        send,
-      ),
-      err,
-    ));
-
-    async function submit() {
-      if (!o.fit) return;
-      err.hidden = true;
-      if (!ENDPOINT) {
-        err.textContent = "Опрос пока не подключён к таблице ответов. Напиши, пожалуйста, тому, кто прислал ссылку.";
-        err.hidden = false;
-        return;
-      }
-      send.disabled = true; send.textContent = "Отправляем…";
-      const payload = {
-        rid: state.rid,
-        startedAt: state.startedAt,
-        finishedAt: new Date().toISOString(),
-        answers: state.order.map((id, pos) => ({ id, pos: pos + 1, nen: state.answers[id].nen, like: state.answers[id].like, comment: (state.answers[id].comment || "").trim() })),
-        overall: { fit: o.fit, most: o.most.trim(), least: o.least.trim(), words: o.words.trim() },
-      };
-      try {
-        const r = await fetch(ENDPOINT, { method: "POST", body: JSON.stringify(payload) });
-        const j = await r.json();
-        if (!j.ok) throw new Error(j.error || "ошибка");
-        state.step = "sent"; save();
-        render();
-      } catch (e) {
-        err.textContent = "Не получилось отправить. Проверь интернет и нажми ещё раз — ответы никуда не пропали.";
-        err.hidden = false;
-        send.disabled = false; send.textContent = "Отправить ещё раз";
-      }
+    btn.disabled = true; btn.dataset.busy = "1"; btn.textContent = "Отправляем…";
+    const payload = {
+      rid: state.rid,
+      startedAt: state.startedAt,
+      finishedAt: new Date().toISOString(),
+      answers: state.order.map((id, pos) => ({ id, pos: pos + 1, nen: state.answers[id].nen, like: state.answers[id].like, comment: (state.answers[id].comment || "").trim() })),
+    };
+    try {
+      const r = await fetch(ENDPOINT, { method: "POST", body: JSON.stringify(payload) });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || "ошибка");
+      state.step = "sent"; save();
+      render();
+    } catch (e) {
+      err.textContent = "Не получилось отправить. Проверь интернет и нажми ещё раз — ответы никуда не пропали.";
+      err.hidden = false;
+      btn.disabled = false; delete btn.dataset.busy; btn.textContent = "Отправить ещё раз";
     }
   }
 

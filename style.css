@@ -107,11 +107,6 @@ textarea { font: inherit; color: inherit; }
 .keys { font-size: 13px; color: var(--ink-3); line-height: 1.5; }
 .keys kbd { font: inherit; font-size: 12px; background: var(--card); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
 
-/* ── финальные вопросы ─────────────────────────── */
-.final .q { margin-bottom: 14px; }
-.final textarea { min-height: 70px; }
-.final .rate button { height: 56px; }
-
 /* ── лайтбокс ─────────────────────────────────── */
 .lightbox { position: fixed; inset: 0; z-index: 10; background: rgba(15, 14, 17, .92); display: flex; align-items: center; justify-content: center; padding: 24px; cursor: zoom-out; }
 .lightbox[hidden] { display: none; }
